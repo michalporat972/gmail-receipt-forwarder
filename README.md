@@ -1,30 +1,34 @@
-# Gmail Receipt Forwarder
+# Gmail Automations
 
-A Google Apps Script that automatically detects receipt and invoice emails in your Gmail inbox and forwards them to any email address — for example an expense tracking service.
-
-**What it does:**
-- Watches your inbox every 15 minutes for new emails
-- Matches emails by subject keywords (receipt, invoice, payment, etc.)
-- Only forwards emails with **exactly one PDF attachment**
-- Skips emails sent by you
-- Only processes emails received **after** you set it up — no backfill
-- Labels processed threads so nothing is ever forwarded twice
+A collection of Google Apps Scripts for automating Gmail — forwarding receipts and color-coding emails by client.
 
 ---
 
-## Setup
+## Scripts
 
-### 1. Open Google Apps Script
+| File | What it does |
+|---|---|
+| [`Code.gs`](#1-receipt-forwarder) | Forwards receipt/invoice emails to an expense tracking address |
+| [`ColorEmails.gs`](#2-email-colorizer) | Applies colored labels to emails by client or project |
 
-Go to [script.google.com](https://script.google.com) and click **New project**.
+Both scripts run every 15 minutes via a Google Apps Script trigger and only process emails received **after** setup — no backfill.
 
-### 2. Paste the script
+---
 
-Copy the contents of [`Code.gs`](./Code.gs) and paste them into the editor, replacing any existing code.
+## 1. Receipt Forwarder
 
-### 3. Configure your forwarding address
+**`Code.gs`** — Watches your inbox for emails with a single PDF attachment that look like receipts or invoices, and forwards them to a configured address.
 
-At the top of the script, edit the `CONFIG` object:
+- Matches by subject keywords (receipt, invoice, payment, etc.)
+- Only forwards emails with **exactly one PDF attachment**
+- Skips emails sent by you
+- Labels processed threads as `expenses-forwarded`
+
+### Setup
+
+1. Go to [script.google.com](https://script.google.com) → **New project**
+2. Paste the contents of [`Code.gs`](./Code.gs)
+3. Edit `CONFIG` at the top:
 
 ```js
 const CONFIG = {
@@ -33,78 +37,105 @@ const CONFIG = {
 };
 ```
 
-### 4. Run setup
+4. Select `setup` from the function dropdown and click **Run ▶**
+5. Authorize when prompted
 
-In the toolbar, select **`setup`** from the function dropdown and click **Run ▶**.
-
-When prompted, click **Review permissions** → choose your Google account → **Allow**.
-
-That's it. The script will now run automatically every 15 minutes.
-
----
-
-## Configuration
-
-All options live in the `CONFIG` object at the top of `Code.gs`.
+### Configuration
 
 | Option | Description | Default |
 |---|---|---|
-| `FORWARD_TO` | **Required.** The email address to forward receipts to. | `'your-address@example.com'` |
-| `SUBJECT_KEYWORDS` | List of subject keywords that identify a receipt email. | See script |
-| `LABEL_NAME` | Gmail label applied to processed threads. | `'expenses-forwarded'` |
-| `BATCH_SIZE` | Max threads to process per run. | `50` |
+| `FORWARD_TO` | **Required.** Destination email address | `'your-address@example.com'` |
+| `SUBJECT_KEYWORDS` | Subject keywords that identify receipts | See script |
+| `LABEL_NAME` | Label applied to processed threads | `'expenses-forwarded'` |
+| `BATCH_SIZE` | Max threads per run | `50` |
 
-### Adding keywords
-
-To match more vendors, add entries to `SUBJECT_KEYWORDS`:
-
-```js
-SUBJECT_KEYWORDS: [
-  'receipt',
-  'invoice',
-  'your order',
-  'your vendor name here', // ← add as many as you need
-],
-```
-
----
-
-## How it works
-
-```
-Every 15 minutes
-      │
-      ▼
-Search Gmail for unprocessed emails
-  • has a PDF attachment (exactly 1)
-  • subject matches a keyword
-  • not sent by you
-  • received after setup date
-      │
-      ▼
-Forward matching email → FORWARD_TO
-      │
-      ▼
-Label thread as "expenses-forwarded"
-(prevents duplicate forwarding)
-```
-
----
-
-## Troubleshooting
+### Troubleshooting
 
 **Nothing is being forwarded**
-- Check the **Executions** log in Apps Script (left sidebar → clock icon)
-- Make sure `FORWARD_TO` is set correctly and `setup()` was run
-- Verify incoming emails have exactly **one PDF attachment**
+- Check **Executions** log (Apps Script left sidebar → clock icon)
+- Verify `FORWARD_TO` is set and `setup()` was run
+- Confirm emails have exactly **one PDF attachment**
 
-**I want to reprocess emails from a specific date**
-- In Apps Script, go to **Project Settings → Script Properties**
-- Change `lastRunTime` to a Unix timestamp in milliseconds (e.g. use [epochconverter.com](https://epochconverter.com))
+**Reprocess emails from an earlier date**
+- Go to **Project Settings → Script Properties**
+- Change `lastRunTime` to a Unix ms timestamp — use [epochconverter.com](https://epochconverter.com)
 
-**How do I change the run frequency?**
-- In `setup()`, replace `everyMinutes(15)` with `everyHours(1)` or another interval
-- Re-run `setup()` to apply the change
+---
+
+## 2. Email Colorizer
+
+**`ColorEmails.gs`** — Applies a colored label to emails for each client or project, so your inbox is visually organized at a glance.
+
+- Matches emails using Gmail search queries (sender, subject, etc.)
+- Creates and colors Gmail labels automatically
+- Easily extendable — just add a new entry to `CLIENTS`
+
+### Extra setup step — Enable Gmail API
+
+This script needs the Gmail Advanced Service to set label colors.
+
+In Apps Script: **Services (+ icon) → Gmail API → Add**
+
+### Setup
+
+1. Go to [script.google.com](https://script.google.com) → **New project**
+2. Paste the contents of [`ColorEmails.gs`](./ColorEmails.gs)
+3. Enable the **Gmail API** service (see above)
+4. Edit `CLIENTS` at the top to match your clients:
+
+```js
+const CLIENTS = [
+  {
+    label: 'Unholy',
+    query: 'subject:unholy OR from:unholy',
+    color: { backgroundColor: '#fb4c2f', textColor: '#ffffff' }, // Red
+  },
+  ...
+];
+```
+
+5. Select `setup` from the function dropdown and click **Run ▶**
+6. Authorize when prompted
+
+### Adding a client
+
+Add a new object to the `CLIENTS` array:
+
+```js
+{
+  label: 'Client Name',
+  query: 'from:client.com OR subject:"Client Name"',
+  color: { backgroundColor: '#a479e2', textColor: '#ffffff' }, // Purple
+},
+```
+
+### Color reference
+
+| Color | `backgroundColor` | `textColor` |
+|---|---|---|
+| Red | `#fb4c2f` | `#ffffff` |
+| Green | `#16a766` | `#ffffff` |
+| Blue | `#4a86e8` | `#ffffff` |
+| Yellow | `#f6c342` | `#000000` |
+| Purple | `#a479e2` | `#ffffff` |
+| Pink | `#e07798` | `#ffffff` |
+| Orange | `#ff7537` | `#ffffff` |
+
+Full list: [Gmail API label color reference](https://developers.google.com/gmail/api/reference/rest/v1/users.labels)
+
+### Troubleshooting
+
+**Labels exist but have no color**
+- Make sure **Gmail API** is added in Services
+- Re-run `setup()` after adding it
+
+**Emails aren't being labeled**
+- Test your query directly in Gmail search to confirm it matches
+- Check the **Executions** log for errors
+
+**Reprocess emails from an earlier date**
+- Go to **Project Settings → Script Properties**
+- Change `colorLastRunTime` to a Unix ms timestamp
 
 ---
 
